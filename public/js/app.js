@@ -82,7 +82,7 @@ function toggle(id) {
   const done = !e.done; patch(id, { done, doneAt: done ? Date.now() : null });
   toast(done ? '완료로 표시했습니다' : '다시 할 일로 돌렸습니다', () => patch(id, { done: !done, doneAt: e.doneAt || null }));
 }
-const row = (e, withDate = true) => `<div class="row t-${esc(e.type)} ${e.done ? 'done' : ''} ${isLate(e) ? 'late' : ''}">
+const row = (e, withDate = true) => `<div class="row t-${esc(e.type)} ${e.star ? 'imp' : ''} ${e.done ? 'done' : ''} ${isLate(e) ? 'late' : ''}">
   <button class="chk" data-check="${esc(e.id)}" role="checkbox" aria-checked="${!!e.done}" aria-label="${esc(e.title)} 완료"></button>
   <button class="body" data-open="${esc(e.id)}"><b>${e.star ? '<i class="star" title="중요">★</i>' : ''}${esc(e.title)}</b><small>${[withDate && e.start && nice(e.start) + (e.end ? ' ~ ' + nice(e.end) : ''), time(e), e.place, e.links?.length && '링크 ' + e.links.length].filter(Boolean).map(esc).join(' · ')}</small></button>
   <span class="tag">${TYPES[e.type] || '기타'}</span>${e.done ? '' : `<span class="dd">${dday(e)}</span>`}</div>`;
@@ -92,13 +92,13 @@ function drawMonth() {
   const weeks = Math.ceil((first.getDay() + new Date(y, m, 0).getDate()) / 7), list = live().filter(e => e.start).sort(byDate);
   let cells = '';
   for (let i = 0; i < weeks * 7; i++) {
-    const d = addDays(from, i), ev = list.filter(e => e.start <= d && last(e) >= d).sort((a, b) => !!a.done - !!b.done || byDate(a, b));
+    const d = addDays(from, i), ev = list.filter(e => e.start <= d && last(e) >= d).sort((a, b) => !!a.done - !!b.done || !!b.star - !!a.star || byDate(a, b));
     cells += `<div class="cell ${d.slice(0, 7) !== S.month ? 'out' : ''} ${d === today() ? 'today' : ''} ${d === S.day ? 'sel' : ''}" data-day="${d}">
       <button class="num w${i % 7}" aria-label="${nice(d)}, 일정 ${ev.length}건" ${d === S.day ? 'aria-current="date"' : ''}>${+d.slice(8)}</button>
-      <div class="chips">${ev.slice(0, 3).map(e => `<button class="chip t-${esc(e.type)} ${e.done ? 'done' : ''} ${isLate(e) ? 'late' : ''}" draggable="true" data-id="${esc(e.id)}" data-open="${esc(e.id)}" title="${esc(e.title)}">${e.time && e.start === d ? `<em>${e.time}</em> ` : ''}${esc(e.title)}</button>`).join('')}${ev.length > 3 ? `<span class="more">외 ${ev.length - 3}건</span>` : ''}</div></div>`;
+      <div class="chips">${ev.slice(0, 3).map(e => `<button class="chip t-${esc(e.type)} ${e.star ? 'imp' : ''} ${e.done ? 'done' : ''} ${isLate(e) ? 'late' : ''}" draggable="true" data-id="${esc(e.id)}" data-open="${esc(e.id)}" title="${e.star ? '중요: ' : ''}${esc(e.title)}">${e.star ? '<i class="star">★</i>' : ''}${e.time && e.start === d ? `<em>${e.time}</em> ` : ''}${esc(e.title)}</button>`).join('')}${ev.length > 3 ? `<span class="more">외 ${ev.length - 3}건</span>` : ''}</div></div>`;
   }
   $('#main').innerHTML = `<div class="mhead"><button class="btn icon" data-mv="-1" aria-label="이전 달">‹</button><h2>${y}년 ${m}월</h2><button class="btn icon" data-mv="1" aria-label="다음 달">›</button><button class="btn" id="now">오늘</button>
-    <span class="key"><i class="t-due"></i>마감 <i class="t-event"></i>행사·회의 <i class="t-etc"></i>기타</span></div>
+    <span class="key"><i class="t-due"></i>마감 <i class="t-event"></i>행사·회의 <i class="t-etc"></i>기타 <i class="imp"></i>★ 중요</span></div>
     <div class="wk">${[...WD].map((w, i) => `<span class="w${i}">${w}</span>`).join('')}</div><div class="grid">${cells}</div>`;
   const go = n => { const d = new Date(y, m - 1 + n, 1); S.month = iso(d).slice(0, 7); draw(); };
   $$('[data-mv]').forEach(b => b.onclick = () => go(+b.dataset.mv));
@@ -136,13 +136,15 @@ function drawSide() {
   const list = live(), t = today(), open = list.filter(e => !e.done);
   const late = open.filter(isLate).sort(byDate), un = open.filter(e => !e.start);
   const soon = open.filter(e => e.start && last(e) >= t && e.start <= addDays(t, 7)).sort(byDate);
+  const imp = open.filter(e => e.star).sort(byDate);
   const day = list.filter(e => e.start && e.start <= S.day && last(e) >= S.day).sort(byDate);
   const sec = (n, l, c = '') => l.length ? `<section class="${c}"><h3>${n} <span>${l.length}</span></h3>${l.map(e => row(e)).join('')}</section>` : '';
   const listing = S.q || S.view === 'list';
   $('#side').hidden = listing; $('main').classList.toggle('one', !!listing);
   $('#side').innerHTML = S.loaded && !list.length ? `<section><h3>첫 일정 등록</h3><p class="empty">본사 안내 이미지를 올리거나, 화면을 캡처한 뒤 이 페이지에서 Ctrl+V로 붙여넣으세요.</p></section>` :
     `<section><h3>${nice(S.day)}</h3>${day.map(e => row(e, false)).join('') || '<p class="empty">일정이 없습니다.</p>'}<button class="add" id="addday">+ 이 날짜에 추가</button></section>
-    ${sec('지난 일정, 완료 확인 필요', late, 'alert')}${sec('날짜 미정', un, 'alert')}${sec('7일 안에 할 일', soon)}`;
+    ${sec('지난 일정, 완료 확인 필요', late, 'alert')}${sec('날짜 미정', un, 'alert')}${sec('7일 안에 할 일', soon)}
+    <section class="impbox"><h3>★ 중요 일정 <span>${imp.length}</span></h3>${imp.map(e => row(e)).join('') || '<p class="empty">일정을 열어 "중요 표시"를 누르면 여기에 모입니다.</p>'}</section>`;
   if ($('#addday')) $('#addday').onclick = () => openEdit(null, S.day);
 }
 
@@ -164,8 +166,9 @@ async function openDetail(id) {
     ${links.map(l => `<div class="lk"><a class="btn" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer"><b>${esc(l.label || '링크 열기')} ↗</b><small>${esc(l.url)}</small></a>${l.unsure ? '<small class="warn">이미지에서 읽은 주소입니다. 열리지 않으면 원본과 대조하세요.</small>' : ''}</div>`).join('')}
     ${e.memo ? `<h3>내 메모</h3><div class="text">${linkify(e.memo)}</div>` : ''}${e.content ? `<h3>안내 내용</h3><div class="text">${linkify(e.content)}</div>` : ''}
     <div id="pic"></div>
-    <div class="foot"><button class="btn danger" id="del">삭제</button><button class="btn" id="ics">휴대폰 달력에 추가</button><span></span><button class="btn" id="ed">수정</button><button class="btn primary" id="ok">${e.done ? '할 일로 되돌리기' : '완료'}</button></div>`);
+    <div class="foot"><button class="btn danger" id="del">삭제</button><button class="btn" id="st">${e.star ? '★ 중요 해제' : '☆ 중요 표시'}</button><button class="btn" id="ics">휴대폰 달력에 추가</button><span></span><button class="btn" id="ed">수정</button><button class="btn primary" id="ok">${e.done ? '할 일로 되돌리기' : '완료'}</button></div>`);
   $('#del', d).onclick = () => { d.close(); patch(id, { deletedAt: Date.now() }); toast('휴지통으로 옮겼습니다', () => patch(id, { deletedAt: null })); };
+  $('#st', d).onclick = () => { d.close(); patch(id, { star: !e.star }); toast(e.star ? '중요 표시를 해제했습니다' : '중요 일정으로 표시했습니다', () => patch(id, { star: !!e.star })); };
   $('#ed', d).onclick = () => { d.close(); openEdit(e); };
   $('#ok', d).onclick = () => { d.close(); toggle(id); };
   $('#ics', d).onclick = () => e.start ? ics([e]) : toast('날짜를 먼저 정해 주세요');
