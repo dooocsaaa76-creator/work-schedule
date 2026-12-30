@@ -63,6 +63,7 @@ function shell() {
   $$('[data-view]').forEach(b => b.onclick = () => { S.view = b.dataset.view; draw(); });
   $('#q').oninput = e => { S.q = e.target.value.trim(); draw(); };
   $('#up').onclick = openCapture; $('#new').onclick = () => openEdit(null, S.day); $('#menu').onclick = openMenu;
+  bindSwipe($('#main'));
   $('#file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
   draw();
 }
@@ -90,6 +91,27 @@ const row = (e, withDate = true) => e.acad ? `<div class="row acad" style="--k:$
   <button class="body" data-open="${esc(e.id)}"><b>${e.star ? '<i class="star" title="중요">★</i>' : ''}${esc(e.title)}</b><small>${[withDate && e.start && nice(e.start) + (e.end ? ' ~ ' + nice(e.end) : ''), time(e), e.place, e.links?.length && '링크 ' + e.links.length].filter(Boolean).map(esc).join(' · ')}</small></button>
   <span class="tag">${TYPES[e.type] || '기타'}</span>${e.done ? '' : `<span class="dd">${dday(e)}</span>`}</div>`;
 
+function moveMonth(n) {
+  const [y, m] = S.month.split('-').map(Number);
+  S.month = iso(new Date(y, m - 1 + n, 1)).slice(0, 7); draw();
+  $('.grid')?.classList.add(n > 0 ? 'from-right' : 'from-left');
+}
+// 손가락으로 옆으로 밀면 달을 넘긴다. 위아래 스크롤, 두 손가락 확대, 짧은 흔들림은 무시한다
+function bindSwipe(el) {
+  let p = null;
+  el.addEventListener('touchstart', e => {
+    const ok = e.touches.length === 1 && S.view === 'month' && !S.q && e.target.closest('.grid,.wk,.mhead') && (window.visualViewport?.scale || 1) < 1.05;
+    p = ok ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null;
+  }, { passive: true });
+  el.addEventListener('touchcancel', () => { p = null; });
+  el.addEventListener('touchend', e => {
+    if (!p) return;
+    const dx = e.changedTouches[0].clientX - p.x, dy = e.changedTouches[0].clientY - p.y, quick = Date.now() - p.t < 900; p = null;
+    if (!quick || Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if (e.cancelable) e.preventDefault(); // 민 자리의 날짜가 눌리지 않게
+    moveMonth(dx < 0 ? 1 : -1);
+  }, { passive: false });
+}
 function drawMonth() {
   const [y, m] = S.month.split('-').map(Number), first = new Date(y, m - 1, 1), from = addDays(iso(first), -first.getDay());
   const weeks = Math.ceil((first.getDay() + new Date(y, m, 0).getDate()) / 7), list = shown().filter(e => e.start).sort(byDate);
@@ -104,8 +126,7 @@ function drawMonth() {
     <span class="key"><i class="t-due"></i>마감 <i class="t-event"></i>행사·회의 <i class="t-etc"></i>기타 <i class="imp"></i>★ 중요</span><label class="inline atg"><input type="checkbox" id="aon" ${S.acadOn ? 'checked' : ''}> 학원행사${S.acadErr ? ' <span class="warn">(불러오지 못함)</span>' : ''}</label></div>
     <div class="wk">${[...WD].map((w, i) => `<span class="w${i}">${w}</span>`).join('')}</div><div class="grid">${cells}</div>`;
   $('#aon').onchange = e => { S.acadOn = e.target.checked; localStorage.setItem('show-academy', S.acadOn ? '1' : '0'); draw(); };
-  const go = n => { const d = new Date(y, m - 1 + n, 1); S.month = iso(d).slice(0, 7); draw(); };
-  $$('[data-mv]').forEach(b => b.onclick = () => go(+b.dataset.mv));
+  $$('[data-mv]').forEach(b => b.onclick = () => moveMonth(+b.dataset.mv));
   $('#now').onclick = () => { S.day = today(); S.month = S.day.slice(0, 7); draw(); };
   $$('.cell').forEach(c => {
     c.onclick = () => { S.day = c.dataset.day; draw(); };

@@ -61,6 +61,9 @@ aside .impbox{border:2px solid #e0a500}.impbox .row.imp:not(.done){background:no
  .rev{grid-template-columns:minmax(0,1fr)}.pic img{max-height:260px}dialog{padding:16px}.lrow{grid-template-columns:minmax(0,1fr) auto auto}.lrow [data-l=url]{grid-column:1/-1;grid-row:2}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:3s!important;transition:none!important}}
 aside .alert .tag{background:#fff}
+.grid,.wk,.mhead{touch-action:pan-y pinch-zoom}
+.from-right{animation:fr .18s ease-out}.from-left{animation:fl .18s ease-out}@keyframes fr{from{transform:translateX(28px);opacity:.4}}@keyframes fl{from{transform:translateX(-28px);opacity:.4}}
+@media(prefers-reduced-motion:reduce){.from-right,.from-left{animation:none!important}}
 /* 접은 화면·일반 휴대폰: 칸이 좁아 제목을 두 줄까지 작게. 누르면 그 날짜의 목록이 아래에 나온다 */
 @media(max-width:559px){
  main{padding:12px 6px}.wk span{padding:6px 0;text-align:center}.cell{min-height:78px;padding:2px 1px}.num{display:block;margin:auto}
