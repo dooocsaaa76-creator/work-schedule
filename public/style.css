@@ -57,7 +57,12 @@ aside .impbox{border:2px solid #e0a500}.impbox .row.imp:not(.done){background:no
 @media(max-width:860px){
  .top{flex-wrap:wrap;padding:10px 14px;gap:8px}.top #q{order:5;flex-basis:100%;max-width:none}.top .tabs{margin-left:auto}.acts{order:4;width:100%}.acts .btn:not(.icon){flex:1}.top input,label input,label select,textarea,.lrow input{font-size:16px!important}
  main{grid-template-columns:minmax(0,1fr);padding:12px;gap:14px}.key{display:none}.mhead h2{flex:1}
- .cell{min-height:60px;padding:3px;text-align:center}.num{display:block;margin:auto}.chips{display:flex;justify-content:center;gap:3px;pointer-events:none}.chip{width:7px;height:7px;padding:0;border-radius:50%;background:var(--c);font-size:0}.chip.late{background:var(--due)}.chip.imp,.chip.imp.late{width:auto;height:auto;padding:0;background:none;box-shadow:none;line-height:7px;overflow:visible}.chip.acad{background:var(--k);border:1px solid #0004;border-radius:2px}.chip.imp .star,.chip.imp.late .star{font-size:14px;color:#b57900;margin:0}.more{font-size:0;padding:0}
+ .cell{min-height:92px;padding:3px}.chip{font-size:12px;line-height:1.3;letter-spacing:-.02em;padding:2px 4px;white-space:normal;word-break:break-all;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.chip.imp{padding-left:7px}.chip.acad{border-left-width:4px}
  .rev{grid-template-columns:minmax(0,1fr)}.pic img{max-height:260px}dialog{padding:16px}.lrow{grid-template-columns:minmax(0,1fr) auto auto}.lrow [data-l=url]{grid-column:1/-1;grid-row:2}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:3s!important;transition:none!important}}
 aside .alert .tag{background:#fff}
+/* 접은 화면·일반 휴대폰: 칸이 좁아 제목을 두 줄까지 작게. 누르면 그 날짜의 목록이 아래에 나온다 */
+@media(max-width:559px){
+ main{padding:12px 6px}.wk span{padding:6px 0;text-align:center}.cell{min-height:78px;padding:2px 1px}.num{display:block;margin:auto}
+ .chips{gap:2px;margin-top:2px;pointer-events:none}.chip,.chip.imp{width:100%;font-size:10.5px;line-height:1.25;letter-spacing:-.04em;padding:1px 2px;border-radius:3px;white-space:normal;word-break:break-all;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+ .chip.imp{box-shadow:inset 2px 0 0 var(--c);padding-left:4px}.chip.acad{border-width:0 0 0 3px;background:#f0f2f0}.chip em{display:none}.chip .star{margin:0}.more{font-size:10px;padding:0 2px}}
