@@ -48,3 +48,11 @@ test('잘못 읽힌 괄호와 점만 있는 줄', () => {
   const t = linesToText([{ text: '송년 워크샵' }, { text: '.' }, { text: '일시: 12월 16일(수] 오후 1시' }]).text;
   assert.deepEqual(pick(t), ['2026-12-16|event|송년 워크샵|13:00']);
 });
+
+import { toEvents } from '../public/js/academy.js';
+test('학원행사: 설정·월간·연간 문서와 홍보 할 일은 가져오지 않는다', () => {
+  const r = toEvents([{ id: '_config', types: [{ key: 'info', name: '설명회', color: '#FFE94D' }, { key: 'x', name: '나쁜색', color: 'red;}' }] }, { id: '_mo_2027-01', days: {} }, { id: '_ym_2027-01', date: '2027-01-01' },
+    { id: 'a1', date: '2027-01-15', endDate: '2027-01-10', time: '19:30', type: 'info', title: '개강 설명회', tasks: [{ label: '블로그 홍보글' }] }, { id: 'a2', date: '2027-01-16', type: 'x', title: '' }, { id: 'a3', title: '날짜 없음' }]);
+  assert.deepEqual(r.map(e => [e.id, e.title, e.kind, e.color, e.end, e.time]), [['acad:a1', '개강 설명회', '설명회', '#FFE94D', '', '19:30'], ['acad:a2', '나쁜색', '나쁜색', '#8a9691', '', '']]);
+  assert.ok(!JSON.stringify(r).includes('블로그'));
+});

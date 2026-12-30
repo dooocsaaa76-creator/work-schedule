@@ -52,10 +52,12 @@ label{display:grid;gap:4px;margin-top:10px;font-size:13px;color:var(--sub);font-
 .key .imp{background:#ffd75e}
 .row.imp:not(.done){background:#fff4cc;box-shadow:inset 4px 0 0 #e0a500;border-radius:6px;padding-left:12px;padding-right:8px}.row.imp:not(.done) .body b{font-weight:800}
 aside .impbox{border:2px solid #e0a500}.impbox .row.imp:not(.done){background:none;box-shadow:none;padding-left:0;padding-right:0;border-radius:0}
+.chip.acad{background:#fff;color:var(--ink);font-weight:500;border:1px solid #cfd6d2;border-left:5px solid var(--k)}.row .dot{width:12px;height:12px;margin:5px;border-radius:50%;background:var(--k);border:1px solid #0003}.row.acad .tag,.tag.acad{background:#fff;color:var(--ink);border:1px solid #cfd6d2;border-left:5px solid var(--k)}
+.atg{font-size:13px;margin:0 0 0 6px!important}.atg .warn{font-weight:400}
 @media(max-width:860px){
  .top{flex-wrap:wrap;padding:10px 14px;gap:8px}.top #q{order:5;flex-basis:100%;max-width:none}.top .tabs{margin-left:auto}.acts{order:4;width:100%}.acts .btn:not(.icon){flex:1}.top input,label input,label select,textarea,.lrow input{font-size:16px!important}
  main{grid-template-columns:minmax(0,1fr);padding:12px;gap:14px}.key{display:none}.mhead h2{flex:1}
- .cell{min-height:60px;padding:3px;text-align:center}.num{display:block;margin:auto}.chips{display:flex;justify-content:center;gap:3px;pointer-events:none}.chip{width:7px;height:7px;padding:0;border-radius:50%;background:var(--c);font-size:0}.chip.late{background:var(--due)}.chip.imp,.chip.imp.late{width:auto;height:auto;padding:0;background:none;box-shadow:none;line-height:7px;overflow:visible}.chip.imp .star,.chip.imp.late .star{font-size:14px;color:#b57900;margin:0}.more{font-size:0;padding:0}
+ .cell{min-height:60px;padding:3px;text-align:center}.num{display:block;margin:auto}.chips{display:flex;justify-content:center;gap:3px;pointer-events:none}.chip{width:7px;height:7px;padding:0;border-radius:50%;background:var(--c);font-size:0}.chip.late{background:var(--due)}.chip.imp,.chip.imp.late{width:auto;height:auto;padding:0;background:none;box-shadow:none;line-height:7px;overflow:visible}.chip.acad{background:var(--k);border:1px solid #0004;border-radius:2px}.chip.imp .star,.chip.imp.late .star{font-size:14px;color:#b57900;margin:0}.more{font-size:0;padding:0}
  .rev{grid-template-columns:minmax(0,1fr)}.pic img{max-height:260px}dialog{padding:16px}.lrow{grid-template-columns:minmax(0,1fr) auto auto}.lrow [data-l=url]{grid-column:1/-1;grid-row:2}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:3s!important;transition:none!important}}
 aside .alert .tag{background:#fff}

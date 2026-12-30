@@ -13,6 +13,7 @@
 | `public/js/parser.js` | 안내 글에서 일정·링크를 찾는 규칙 |
 | `public/js/ocr.js`, `src/ocr-worker.src.js` | 이미지 글자 인식 |
 | `public/js/store.js` | Firebase 저장·로그인 |
+| `public/js/academy.js` | 학원 행사 일정표의 '학원행사'를 읽기 전용으로 연동 |
 | `public/js/app.js`, `public/style.css` | 화면 |
 
 ## 시험과 배포

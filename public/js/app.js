@@ -1,5 +1,6 @@
 import { openStore, demo } from './store.js';
 import { readImage, shrink } from './ocr.js';
+import { watchAcademy, ACADEMY_URL } from './academy.js';
 import { parseNotice, linesToText, findLinks, iso, toDate, addDays, diffDays, similar } from './parser.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -10,12 +11,12 @@ const nice = s => { const d = toDate(s); return `${d.getFullYear() === new Date(
 const safeUrl = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
 const linkify = t => { let out = '', at = 0; for (const m of t.matchAll(/https?:\/\/[^\s<>"'가-힣]+/g)) { const raw = m[0].replace(/[),.;\]]+$/, ''), u = safeUrl(raw); out += esc(t.slice(at, m.index)) + (u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(raw)}</a>` : esc(raw)); at = m.index + raw.length; } return out + esc(t.slice(at)); };
 const last = e => e.end || e.start;
-const isLate = e => !e.done && e.start && last(e) < today();
+const isLate = e => !e.acad && !e.done && e.start && last(e) < today();
 const dday = e => { if (!e.start) return '미정'; const t = today(); if (e.start <= t && last(e) >= t) return '오늘'; const n = diffDays(e.start > t ? e.start : last(e), t); return n > 0 ? `D-${n}` : `${-n}일 지남`; };
 const time = e => e.time ? e.time + (e.endTime ? `~${e.endTime}` : '') : '';
 const byDate = (a, b) => (a.start || '9').localeCompare(b.start || '9') || (a.time || '').localeCompare(b.time || '') || a.title.localeCompare(b.title);
 
-const S = { user: null, events: [], settings: { fixes: [] }, view: 'month', month: today().slice(0, 7), day: today(), q: '', show: 'open', sync: '', loaded: false };
+const S = { user: null, events: [], settings: { fixes: [] }, view: 'month', month: today().slice(0, 7), day: today(), q: '', show: 'open', sync: '', loaded: false, acad: [], acadOn: localStorage.getItem('show-academy') !== '0', acadErr: false };
 let store, stops = [];
 
 function toast(msg, undo) {
@@ -31,12 +32,13 @@ const patch = (id, d) => S.events.some(e => e.id === id) && save([['merge', 'eve
 (async () => {
   try { store = await openStore(); } catch (e) { $('#app').innerHTML = `<div class="login"><h1>업무 일정</h1><p>시작하지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해 주세요.</p><small>${esc(e.message)}</small></div>`; return; }
   store.onUser(u => {
-    stops.forEach(f => f()); stops = []; S.user = u; S.events = []; S.loaded = false;
+    stops.forEach(f => f()); stops = []; S.user = u; S.events = []; S.acad = []; S.acadErr = false; S.loaded = false;
     if (!u) return login();
     shell();
     const bad = e => { console.error(e); S.sync = '저장소에 연결하지 못했습니다'; sync(); };
     stops.push(store.watch('events', (list, m) => { S.events = list; S.loaded = true; S.sync = m.pending ? '저장 중…' : m.cached && !navigator.onLine ? '오프라인: 연결되면 저장됩니다' : ''; draw(); }, bad),
-      store.watch('settings', l => { S.settings = { fixes: [], ...l.find(x => x.id === 'main') }; }, bad));
+      store.watch('settings', l => { S.settings = { fixes: [], ...l.find(x => x.id === 'main') }; }, bad),
+      watchAcademy(l => { S.acad = l; S.acadErr = false; draw(); }, e => { console.error(e); S.acadErr = true; draw(); }));
   });
 })();
 function login() {
@@ -66,7 +68,8 @@ function shell() {
 }
 function sync() { const el = $('#sync'); if (el) { el.textContent = S.sync; el.hidden = !S.sync; } }
 const live = () => S.events.filter(e => !e.deletedAt);
-const match = e => !S.q || [e.title, e.content, e.memo, e.place, ...(e.links || []).map(l => l.url)].join(' ').toLowerCase().includes(S.q.toLowerCase());
+const shown = () => S.acadOn ? [...live(), ...S.acad] : live(); // 내 일정 + 학원행사(읽기 전용)
+const match = e => !S.q || [e.title, e.kind, e.staff, e.grades, e.content, e.memo, e.place, ...(e.links || []).map(l => l.url)].join(' ').toLowerCase().includes(S.q.toLowerCase());
 
 function draw() {
   if (!$('#main')) return;
@@ -82,24 +85,25 @@ function toggle(id) {
   const done = !e.done; patch(id, { done, doneAt: done ? Date.now() : null });
   toast(done ? '완료로 표시했습니다' : '다시 할 일로 돌렸습니다', () => patch(id, { done: !done, doneAt: e.doneAt || null }));
 }
-const row = (e, withDate = true) => `<div class="row t-${esc(e.type)} ${e.star ? 'imp' : ''} ${e.done ? 'done' : ''} ${isLate(e) ? 'late' : ''}">
+const row = (e, withDate = true) => e.acad ? `<div class="row acad" style="--k:${e.color}"><i class="dot"></i><button class="body" data-open="${esc(e.id)}"><b>${esc(e.title)}</b><small>${[withDate && nice(e.start) + (e.end ? ' ~ ' + nice(e.end) : ''), time(e), e.place, e.grades].filter(Boolean).map(esc).join(' · ')}</small></button><span class="tag">${esc(e.kind)}</span></div>` : `<div class="row t-${esc(e.type)} ${e.star ? 'imp' : ''} ${e.done ? 'done' : ''} ${isLate(e) ? 'late' : ''}">
   <button class="chk" data-check="${esc(e.id)}" role="checkbox" aria-checked="${!!e.done}" aria-label="${esc(e.title)} 완료"></button>
   <button class="body" data-open="${esc(e.id)}"><b>${e.star ? '<i class="star" title="중요">★</i>' : ''}${esc(e.title)}</b><small>${[withDate && e.start && nice(e.start) + (e.end ? ' ~ ' + nice(e.end) : ''), time(e), e.place, e.links?.length && '링크 ' + e.links.length].filter(Boolean).map(esc).join(' · ')}</small></button>
   <span class="tag">${TYPES[e.type] || '기타'}</span>${e.done ? '' : `<span class="dd">${dday(e)}</span>`}</div>`;
 
 function drawMonth() {
   const [y, m] = S.month.split('-').map(Number), first = new Date(y, m - 1, 1), from = addDays(iso(first), -first.getDay());
-  const weeks = Math.ceil((first.getDay() + new Date(y, m, 0).getDate()) / 7), list = live().filter(e => e.start).sort(byDate);
+  const weeks = Math.ceil((first.getDay() + new Date(y, m, 0).getDate()) / 7), list = shown().filter(e => e.start).sort(byDate);
   let cells = '';
   for (let i = 0; i < weeks * 7; i++) {
-    const d = addDays(from, i), ev = list.filter(e => e.start <= d && last(e) >= d).sort((a, b) => !!a.done - !!b.done || !!b.star - !!a.star || byDate(a, b));
+    const d = addDays(from, i), ev = list.filter(e => e.start <= d && last(e) >= d).sort((a, b) => !!a.done - !!b.done || !!b.star - !!a.star || !!a.acad - !!b.acad || byDate(a, b));
     cells += `<div class="cell ${d.slice(0, 7) !== S.month ? 'out' : ''} ${d === today() ? 'today' : ''} ${d === S.day ? 'sel' : ''}" data-day="${d}">
       <button class="num w${i % 7}" aria-label="${nice(d)}, 일정 ${ev.length}건" ${d === S.day ? 'aria-current="date"' : ''}>${+d.slice(8)}</button>
-      <div class="chips">${ev.slice(0, 3).map(e => `<button class="chip t-${esc(e.type)} ${e.star ? 'imp' : ''} ${e.done ? 'done' : ''} ${isLate(e) ? 'late' : ''}" draggable="true" data-id="${esc(e.id)}" data-open="${esc(e.id)}" title="${e.star ? '중요: ' : ''}${esc(e.title)}">${e.star ? '<i class="star">★</i>' : ''}${e.time && e.start === d ? `<em>${e.time}</em> ` : ''}${esc(e.title)}</button>`).join('')}${ev.length > 3 ? `<span class="more">외 ${ev.length - 3}건</span>` : ''}</div></div>`;
+      <div class="chips">${ev.slice(0, 4).map(e => e.acad ? `<button class="chip acad" style="--k:${e.color}" data-open="${esc(e.id)}" title="학원행사: ${esc(e.title)}">${e.time && e.start === d ? `<em>${e.time}</em> ` : ''}${esc(e.title)}</button>` : `<button class="chip t-${esc(e.type)} ${e.star ? 'imp' : ''} ${e.done ? 'done' : ''} ${isLate(e) ? 'late' : ''}" draggable="true" data-id="${esc(e.id)}" data-open="${esc(e.id)}" title="${e.star ? '중요: ' : ''}${esc(e.title)}">${e.star ? '<i class="star">★</i>' : ''}${e.time && e.start === d ? `<em>${e.time}</em> ` : ''}${esc(e.title)}</button>`).join('')}${ev.length > 4 ? `<span class="more">외 ${ev.length - 4}건</span>` : ''}</div></div>`;
   }
   $('#main').innerHTML = `<div class="mhead"><button class="btn icon" data-mv="-1" aria-label="이전 달">‹</button><h2>${y}년 ${m}월</h2><button class="btn icon" data-mv="1" aria-label="다음 달">›</button><button class="btn" id="now">오늘</button>
-    <span class="key"><i class="t-due"></i>마감 <i class="t-event"></i>행사·회의 <i class="t-etc"></i>기타 <i class="imp"></i>★ 중요</span></div>
+    <span class="key"><i class="t-due"></i>마감 <i class="t-event"></i>행사·회의 <i class="t-etc"></i>기타 <i class="imp"></i>★ 중요</span><label class="inline atg"><input type="checkbox" id="aon" ${S.acadOn ? 'checked' : ''}> 학원행사${S.acadErr ? ' <span class="warn">(불러오지 못함)</span>' : ''}</label></div>
     <div class="wk">${[...WD].map((w, i) => `<span class="w${i}">${w}</span>`).join('')}</div><div class="grid">${cells}</div>`;
+  $('#aon').onchange = e => { S.acadOn = e.target.checked; localStorage.setItem('show-academy', S.acadOn ? '1' : '0'); draw(); };
   const go = n => { const d = new Date(y, m - 1 + n, 1); S.month = iso(d).slice(0, 7); draw(); };
   $$('[data-mv]').forEach(b => b.onclick = () => go(+b.dataset.mv));
   $('#now').onclick = () => { S.day = today(); S.month = S.day.slice(0, 7); draw(); };
@@ -118,13 +122,13 @@ function drawMonth() {
       toast(`${nice(addDays(e.start, n))}로 옮겼습니다`, () => patch(e.id, old));
     };
   });
-  $$('.chip').forEach(c => c.ondragstart = e => { e.dataTransfer.setData('text/x-event', c.dataset.id); e.dataTransfer.setData('text/x-day', c.closest('.cell').dataset.day); });
+  $$('.chip[draggable]').forEach(c => c.ondragstart = e => { e.dataTransfer.setData('text/x-event', c.dataset.id); e.dataTransfer.setData('text/x-day', c.closest('.cell').dataset.day); });
 }
 function drawList() {
-  const t = today(), wk = addDays(t, 7), all = live().filter(match).sort(byDate);
+  const t = today(), wk = addDays(t, 7), all = shown().filter(match).filter(e => !e.acad || S.q || last(e) >= t).sort(byDate);
   const open = all.filter(e => !e.done), show = S.q ? 'all' : S.show;
   const g = [['날짜 미정', open.filter(e => !e.start)], ['지난 일정, 완료 확인 필요', open.filter(isLate)], ['오늘', open.filter(e => e.start && e.start <= t && last(e) >= t)],
-    ['7일 안', open.filter(e => e.start > t && e.start <= wk)], ['그 이후', open.filter(e => e.start > wk)]];
+    ['지난 학원행사', open.filter(e => e.acad && last(e) < t)], ['7일 안', open.filter(e => e.start > t && e.start <= wk)], ['그 이후', open.filter(e => e.start > wk)]];
   const done = all.filter(e => e.done).reverse();
   const groups = show === 'done' ? [['완료', done]] : show === 'all' ? [...g, ['완료', done]] : g;
   const html = groups.filter(x => x[1].length).map(([n, l]) => `<h3>${n} <span>${l.length}</span></h3>${l.map(e => row(e)).join('')}`).join('');
@@ -137,7 +141,7 @@ function drawSide() {
   const late = open.filter(isLate).sort(byDate), un = open.filter(e => !e.start);
   const soon = open.filter(e => e.start && last(e) >= t && e.start <= addDays(t, 7)).sort(byDate);
   const imp = open.filter(e => e.star).sort(byDate);
-  const day = list.filter(e => e.start && e.start <= S.day && last(e) >= S.day).sort(byDate);
+  const day = shown().filter(e => e.start && e.start <= S.day && last(e) >= S.day).sort(byDate);
   const sec = (n, l, c = '') => l.length ? `<section class="${c}"><h3>${n} <span>${l.length}</span></h3>${l.map(e => row(e)).join('')}</section>` : '';
   const listing = S.q || S.view === 'list';
   $('#side').hidden = listing; $('main').classList.toggle('one', !!listing);
@@ -157,7 +161,14 @@ function dialog(html, cls = '') {
 }
 const ask = (msg, yes) => new Promise(r => { const d = dialog(`<h2>${esc(msg)}</h2><div class="foot"><button class="btn" data-close>취소</button><button class="btn danger" id="y">${esc(yes)}</button></div>`, 'small'); let v = false; $('#y', d).onclick = () => { v = true; d.close(); }; d.addEventListener('close', () => r(v)); });
 
+function openAcademy(e) {
+  const f = (n, v) => v ? `<dt>${n}</dt><dd>${linkify(v)}</dd>` : '';
+  dialog(`<div class="dhead"><span class="tag acad" style="--k:${e.color}">학원행사 · ${esc(e.kind)}</span><button class="btn icon" data-close aria-label="닫기">✕</button></div><h2>${esc(e.title)}</h2>
+    <dl>${f('날짜', nice(e.start) + (e.end ? ' ~ ' + nice(e.end) : '') + (e.time ? ' ' + e.time : ''))}${f('장소', e.place)}${f('대상', e.grades)}${f('담당', e.staff)}</dl>${e.content ? `<h3>메모</h3><div class="text">${linkify(e.content)}</div>` : ''}
+    <div class="foot"><small>수정은 학원 행사 일정표에서 합니다.</small><span></span><a class="btn" href="${ACADEMY_URL}" target="_blank" rel="noopener noreferrer">학원 행사 일정표 열기 ↗</a></div>`);
+}
 async function openDetail(id) {
+  const a = S.acad.find(x => x.id === id); if (a) return openAcademy(a);
   const e = S.events.find(x => x.id === id); if (!e) return;
   const links = (e.links || []).filter(l => safeUrl(l.url));
   const d = dialog(`<div class="dhead"><span class="tag t-${esc(e.type)}">${TYPES[e.type] || '기타'}</span><span class="dd">${e.done ? '완료' : dday(e)}</span><button class="btn icon" data-close aria-label="닫기">✕</button></div>
