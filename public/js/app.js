@@ -31,9 +31,12 @@ const patch = (id, d) => S.events.some(e => e.id === id) && save([['merge', 'eve
 /* ---------- 시작·로그인 ---------- */
 (async () => {
   try { store = await openStore(); } catch (e) { $('#app').innerHTML = `<div class="login"><h1>업무 일정</h1><p>시작하지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해 주세요.</p><small>${esc(e.message)}</small></div>`; return; }
+  let denied = false;
   store.onUser(u => {
+    // 주인이 아닌 계정은 바로 로그아웃시킨다(자료는 firestore.rules 가 따로 막는다)
+    if (u && !store.allowed(u)) { denied = true; store.signOut(); return; }
     stops.forEach(f => f()); stops = []; S.user = u; S.events = []; S.acad = []; S.acadErr = false; S.loaded = false;
-    if (!u) return login();
+    if (!u) { login(denied ? '이 계정은 사용할 수 없습니다. 개인 전용 페이지입니다.' : ''); denied = false; return; }
     shell();
     const bad = e => { console.error(e); S.sync = '저장소에 연결하지 못했습니다'; sync(); };
     stops.push(store.watch('events', (list, m) => { S.events = list; S.loaded = true; S.sync = m.pending ? '저장 중…' : m.cached && !navigator.onLine ? '오프라인: 연결되면 저장됩니다' : ''; draw(); }, bad),
@@ -41,10 +44,10 @@ const patch = (id, d) => S.events.some(e => e.id === id) && save([['merge', 'eve
       watchAcademy(l => { S.acad = l; S.acadErr = false; draw(); }, e => { console.error(e); S.acadErr = true; draw(); }));
   });
 })();
-function login() {
+function login(msg = '') {
   const kakao = /KAKAOTALK/i.test(navigator.userAgent);
   $('#app').innerHTML = `<div class="login"><img src="icon.svg" alt="" width="64" height="64"><h1>업무 일정</h1><p>안내 이미지를 올리면 날짜와 할 일을 정리합니다.</p>
-  ${kakao ? `<p class="warn">카카오톡 안에서는 구글 로그인이 막혀 있습니다.</p><a class="btn primary" href="kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}">기본 브라우저로 열기</a>` : '<button class="btn primary" id="in">구글 계정으로 로그인</button>'}<p class="warn" id="lerr"></p></div>`;
+  ${kakao ? `<p class="warn">카카오톡 안에서는 구글 로그인이 막혀 있습니다.</p><a class="btn primary" href="kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}">기본 브라우저로 열기</a>` : '<button class="btn primary" id="in">구글 계정으로 로그인</button>'}<p class="warn" id="lerr">${esc(msg)}</p></div>`;
   if (!kakao) $('#in').onclick = () => store.signIn().catch(e => { if (!/popup-closed|cancelled/.test(e.code)) $('#lerr').textContent = e.code === 'auth/popup-blocked' ? '팝업이 차단되었습니다. 이 사이트의 팝업을 허용해 주세요.' : '로그인하지 못했습니다 (' + (e.code || e.message) + ')'; });
 }
 

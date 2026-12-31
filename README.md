@@ -3,7 +3,7 @@
 본사 안내 이미지를 올리면 날짜, 할 일, 링크를 찾아 달력에 정리하는 개인용 웹앱입니다.
 
 - 접속 주소: https://ai-memo-1033c.web.app (구글 로그인)
-- 저장소: Firebase Firestore. 로그인한 본인의 자료만 읽고 쓸 수 있습니다 (`firestore.rules`).
+- 저장소: Firebase Firestore. 지정한 계정 한 개만 읽고 쓸 수 있습니다 (`firestore.rules`, `public/js/firebase-config.js`의 `ownerUid`).
 - 이미지 글자 인식은 브라우저 안에서 처리합니다. 외부 AI로 보내지 않습니다. 인식 모델은 처음 한 번만 내려받습니다.
 
 ## 구조

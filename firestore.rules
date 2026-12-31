@@ -1,11 +1,13 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 로그인한 본인의 자료만 읽고 쓸 수 있다
+    // 주인 계정 한 개만 읽고 쓸 수 있다. 다른 구글 계정은 로그인해도 모두 거부된다
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid && uid == '4NfrohAYkoQHrUAKOOP9RjiRfq73';
+    }
     match /users/{uid}/{collection}/{id} {
-      allow read, delete: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid
-        && collection in ['events', 'images', 'settings'];
+      allow read, delete: if owner(uid);
+      allow create, update: if owner(uid) && collection in ['events', 'images', 'settings'];
     }
   }
 }

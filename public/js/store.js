@@ -1,5 +1,5 @@
 // 저장소: 실제 사용은 Firebase, localhost 의 ?demo 는 이 브라우저에만 저장(시험용)
-import { firebaseConfig } from './firebase-config.js';
+import { firebaseConfig, ownerUid } from './firebase-config.js';
 const V = 'https://www.gstatic.com/firebasejs/13.5.1';
 export const demo = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('demo');
 
@@ -15,6 +15,7 @@ async function fireStore() {
   const col = n => F.collection(db, 'users', auth.currentUser.uid, n);
   const ref = (n, id) => F.doc(col(n), id);
   return {
+    allowed: u => u.uid === ownerUid,
     onUser: cb => A.onAuthStateChanged(auth, cb),
     signIn: () => { const p = new A.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return A.signInWithPopup(auth, p); },
     signOut: () => A.signOut(auth),
@@ -37,6 +38,7 @@ function demoStore() {
   const fire = () => { localStorage.setItem(KEY, JSON.stringify(data)); subs.forEach(([n, cb]) => cb(list(n), {})); };
   let user = cb => cb;
   return {
+    allowed: () => true,
     onUser: cb => { user = cb; cb({ displayName: '시험 모드', email: '' }); }, signIn: async () => user({ displayName: '시험 모드' }), signOut: async () => user(null),
     watch: (n, cb) => { const s = [n, cb]; subs.push(s); queueMicrotask(() => cb(list(n), {})); return () => subs.splice(subs.indexOf(s), 1); },
     newId: () => crypto.randomUUID(),

@@ -6,3 +6,5 @@ export const firebaseConfig = {
   "messagingSenderId": "22788677138",
   "appId": "1:22788677138:web:1b88b289a1032d359ec2cb"
 };
+// 이 앱을 쓸 수 있는 계정의 고유번호. 바꾸려면 firestore.rules 도 함께 바꾼다.
+export const ownerUid = '4NfrohAYkoQHrUAKOOP9RjiRfq73';
